@@ -71,7 +71,7 @@ window.animateTable = (() => {
     if (elapsed >= flight.duration || flight.target === target) return;
     flight.stop?.();
     const destination = target.getBoundingClientRect();
-    const origin = flight.flip ? destination : deck.getBoundingClientRect();
+    const origin = flight.origin ?? (flight.flip ? destination : deck.getBoundingClientRect());
     if (!destination.width || !origin.width) return;
     const dx = origin.x - destination.x + (origin.width - destination.width) / 2;
     const dy = origin.y - destination.y + (origin.height - destination.height) / 2;
@@ -104,10 +104,19 @@ window.animateTable = (() => {
       fontFamily:style.fontFamily, fontSize:style.fontSize, fontWeight:style.fontWeight
     });
     if (flight.value === null) face.remove();
+    if (flight.origin && !flight.flip && flight.value !== null) back.remove();
     document.body.append(card);
 
     const timing = {duration:flight.duration, delay:-elapsed, fill:'both'};
-    const moving = flight.flip
+    // A selected card starts at its previous place in the private hand.
+    // An already-visible face stays face up throughout that slide.
+    const moving = flight.origin
+      ? [
+        {transform:`translate(${dx}px,${dy}px) scale(${origin.width/destination.width})`},
+        {transform:`translate(${dx*.45}px,${dy*.45-4}px) rotate(2deg)`,offset:.5},
+        {transform:'none'}
+      ]
+      : flight.flip
       ? [{transform:'none'}, {transform:'translateY(-4px)',offset:.5}, {transform:'none'}]
       : [
         {transform:`translate(${dx}px,${dy}px) scale(.75) rotate(-12deg)`,opacity:0},
@@ -118,7 +127,7 @@ window.animateTable = (() => {
     const travel = card.animate(moving, timing);
     const conceal = target.animate([{opacity:0},{opacity:0}], timing);
     const animations = [travel, conceal];
-    if (face.isConnected) {
+    if (face.isConnected && back.isConnected) {
       for (const [side,from,to] of [[back,0,-180],[face,180,0]]) {
         const initial = 'rotateY('+from+'deg)';
         animations.push(side.animate([
@@ -139,7 +148,7 @@ window.animateTable = (() => {
     };
   }
 
-  return function animateTable(previous, state) {
+  return function animateTable(previous, state, previousRects) {
     const deck = document.getElementById('deck');
     if (!deck || reduced.matches || !Element.prototype.animate) return;
     const fresh = state.round !== round;
@@ -157,14 +166,25 @@ window.animateTable = (() => {
       const key = id+':'+i;
       const seat = state.seats.find(p=>p.id===id);
       if (!seat) continue;
-      const before = previous?.seats.find(p=>p.id===id)?.hand;
+      const priorSeat = previous?.seats.find(p=>p.id===id);
+      const before = priorSeat?.hand;
       const added = fresh || !before || i >= before.length;
       const flip = !added && before[i] === null && seat.hand[i] !== null;
-      if (added || flip) {
+      // Only a published open index moves cards out of the private row. Peers
+      // receive open = -1 until the simultaneous reveal is complete.
+      const rearranged = !added && seat.open >= 0 && seat.open !== priorSeat.open;
+      let origin = rearranged ? previousRects?.get(key) : undefined;
+      if (origin) {
+        const dest = target.getBoundingClientRect();
+        if (!origin.width || !dest.width ||
+          (Math.abs(origin.x-dest.x)<1 && Math.abs(origin.y-dest.y)<1 &&
+           Math.abs(origin.width-dest.width)<1)) origin = undefined;
+      }
+      if (added || flip || origin) {
         flights.get(key)?.stop?.();
         const order = i*liveSeats.length + liveSeats.indexOf(seat);
         const delay = fresh ? 380 + order*55 : 0;
-        flights.set(key, {key,start:now+delay,duration:flip?340:460,flip,value:seat.hand[i]});
+        flights.set(key, {key,start:now+delay,duration:origin?400:flip?340:460,origin,flip,value:seat.hand[i]});
       }
       const flight = flights.get(key);
       if (flight) playFlight(flight,target,deck);

@@ -104,6 +104,42 @@ input[type="number"] { width: 70px; }
 .total strong { font-size: 18px; font-variant-numeric: tabular-nums; }
 .total small { color: #e0ead8; font-size: 13px; }
 .total.over small { color: #ffcfb5; } .total.exact small { color: #edffba; }
+.table-tools { display: flex; align-items: center; gap: 14px; }
+#sound-toggle { color: var(--ink); background: transparent; border: 0; padding: 6px; font-size: 14px; }
+#sound-toggle::before { content: "♪"; margin-right: 5px; font-size: 18px; }
+#sound-toggle[data-muted="true"]::before { text-decoration: line-through; }
+.hand-public {
+  border: 1px solid #cae6cb55;
+  border-radius: 9px;
+  background: #083d3844;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  justify-content: flex-start;
+}
+#own .hand-public {
+  min-width: min(190px,100%);
+  min-height: 66px;
+  margin: 0 auto 14px;
+  padding: 6px;
+}
+#own .hand-public .card { width: 38px; height: 52px; font-size: 24px; }
+#own .hand-public.awaiting-card::before {
+  content: "↑";
+  display: grid;
+  width: 36px;
+  height: 50px;
+  place-items: center;
+  border: 1px dashed #a6c7b5;
+  border-radius: 5px;
+  color: #d8e9ce;
+  font-size: 19px;
+}
+#own .hand-public.awaiting-card::after { content: "ไพ่เปิด"; color: #d8e9ce; font-size: 13px; }
+.seat .hand-public { min-width: 75px; padding: 3px; margin: 7px auto 0; }
+.seat .hand-private { margin-inline: auto; }
+[data-mode="play"] #center { margin-block: 10px 16px; }
+[data-mode="play"] .felt { padding-block: clamp(14px,2.5vh,28px); }
 @media (max-width: 680px) {
   main { padding-bottom: 18px; }
   #intro { grid-template-columns: 1fr; gap: 4px; text-align: center; min-height: 340px; padding: 12px 4px 24px; }

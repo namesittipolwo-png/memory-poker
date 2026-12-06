@@ -5,21 +5,25 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f5f3ed">
   <title>Hit, Stay · โต๊ะไพ่ออนไลน์</title>
-  <link rel="stylesheet" href="table.css?v=minimal1">
+  <link rel="stylesheet" href="table.css?v=table2">
+  <link rel="stylesheet" href="invite-qr.css?v=1">
 </head>
 <body data-mode="lobby">
   <main>
     <header class="topbar">
       <div class="brand" aria-label="Hit, Stay"><i class="brand-mark" aria-hidden="true"></i>Hit, Stay</div>
+      <div class="table-tools">
+      <button id="sound-toggle" type="button" aria-label="เสียงเกม"></button>
       <details><summary><i aria-hidden="true">?</i>วิธีเล่น</summary>
         <div class="rules">
           <strong>เข้าใกล้เพดานให้มากที่สุด</strong>
-          <ol><li>ทอยเพดาน 5–12 แต้ม รับไพ่ 3 ใบ แล้วเลือกเปิด 1 ใบ</li>
-            <li>ลงชิปรอบแรก แล้วผลัดกันจั่วไพ่เปิดหรือหยุดจั่ว ไพ่ −1 ช่วยลดแต้ม</li>
+          <ol><li>ทอยเพดาน 5–12 แต้ม รับไพ่ 3 ใบ แล้วแตะ 1 ใบเพื่อวางหงายด้านหน้า อีก 2 ใบเก็บไว้ในมือ</li>
+            <li>ลงชิปรอบแรก แล้วผลัดกันจั่วหรือหยุด ไพ่ที่จั่วจะหงายต่อท้ายแถวหน้า ไพ่ −1 ช่วยลดแต้ม</li>
             <li>ลงชิปรอบสองแล้วเปิดมือ แต้มสูงสุดที่ไม่เกินเพดานชนะ</li></ol>
           <p>ถ้าแต้มเท่ากัน มือที่มีไพ่มากกว่าชนะ หากยังเสมอหรือทุกมือเกิน ให้แบ่งกองกลาง</p>
         </div>
       </details>
+      </div>
     </header>
 
     <div class="table-shell">
@@ -49,7 +53,9 @@
   </main>
   <script src="peerjs.min.js"></script>
   <script src="engine.js?v=hitstay1"></script>
-  <script src="motion.js?v=minimal1"></script>
-  <script src="game.js?v=minimal1"></script>
+  <script src="qrcode-generator-2.0.4.js"></script>
+  <script src="motion.js?v=table2"></script>
+  <script src="sound.js?v=table2"></script>
+  <script src="game.js?v=table2"></script>
 </body>
 </html>

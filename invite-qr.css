@@ -1,0 +1,18 @@
+.invite-qr {
+  margin: 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: #fffdf3;
+  font-weight: 600;
+}
+
+.invite-qr img {
+  display: block;
+  width: auto;
+  max-width: min(240px, 75vw);
+  height: auto;
+  background: white;
+  border-radius: 6px;
+  image-rendering: pixelated;
+}
