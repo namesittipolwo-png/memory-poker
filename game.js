@@ -14,7 +14,7 @@ function lobby(){
   const input=document.createElement('input');input.readOnly=true;input.value=invite;input.setAttribute('aria-label','ลิงก์เชิญเพื่อน');el('actions').append(input);
   button('คัดลอกลิงก์เชิญ',async()=>{try{await navigator.clipboard.writeText(invite);el('status').textContent='คัดลอกแล้ว ส่งให้เพื่อนและเปิดห้องนี้ค้างไว้';}catch{input.select();}});
   if([...guests.values()].some(c=>c.open))button('ทอยลูกเต๋าและเริ่มเกม',()=>{
-    if([...guests.values()].some(c=>!c.open))return;
+    for(const [id,c] of guests){if(!c.open){guests.delete(id);c.close();}}
     table=new Table([1,...guests.keys()]);publish();
   });
 }
@@ -23,7 +23,7 @@ function connect(){
   peer=new Peer();peer.on('error',()=>fail('เชื่อมต่อห้องไม่ได้ กรุณาเปิดห้องใหม่'));
   peer.on('open',id=>{
     if(!host){
-      link=peer.connect(room,{reliable:true});
+      link=peer.connect(room,{reliable:true,metadata:{game:'hit-stay'}});
       link.on('data',m=>{if(m.type==='wait'){clearTimeout(watchdog);screen('เข้าห้องแล้ว รอเจ้าของห้องทอยลูกเต๋า');}
         if(m.type==='state'){clearTimeout(watchdog);revision=m.revision;render(m.state);}});
       link.on('close',()=>fail('ห้องปิดหรือห้องเต็มแล้ว'));link.on('error',()=>fail('ขาดการเชื่อมต่อ'));return;
@@ -31,12 +31,12 @@ function connect(){
     clearTimeout(watchdog);const url=new URL(location.href);url.searchParams.set('room',id);invite=url.href;lobby();
   });
   peer.on('connection',c=>{
-    if(!host||table||guests.size>=4){c.on('open',()=>c.close());return;}
+    if(!host||table||guests.size>=4||c.metadata?.game!=='hit-stay'){c.on('open',()=>c.close());return;}
     let id=2;while(guests.has(id))id++;
     guests.set(id,c);
-    c.on('open',()=>{c.send({type:'wait'});lobby();});
-    c.on('data',m=>{if(table && m?.type==='act' && m.round===table.round && (m.revision===revision || table.phase==='reveal' && m.action==='show')){table.act(id,m.action,m.value);publish();}});
-    function leave(){if(!guests.delete(id)||closed)return;if(table)fail('ผู้เล่นออกจากห้อง เกมสิ้นสุดแล้ว');else lobby();}
+    c.on('open',()=>{if(table||guests.get(id)!==c){c.close();return;}c.send({type:'wait'});lobby();});
+    c.on('data',m=>{if(guests.get(id)===c && table && m?.type==='act' && m.round===table.round && (m.revision===revision || table.phase==='reveal' && m.action==='show')){table.act(id,m.action,m.value);publish();}});
+    function leave(){if(guests.get(id)!==c||closed)return;guests.delete(id);if(table)fail('ผู้เล่นออกจากห้อง เกมสิ้นสุดแล้ว');else lobby();}
     c.on('close',leave);c.on('error',leave);
   });
 }
@@ -81,4 +81,5 @@ function render(s){
 }
 screen(host?'เปิดโต๊ะสำหรับเพื่อน 2–5 คน':'คุณได้รับเชิญให้เล่น Hit, Stay');
 button(host?'สร้างห้อง':'เข้าห้อง',connect);
+
 
