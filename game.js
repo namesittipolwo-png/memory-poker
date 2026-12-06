@@ -1,7 +1,9 @@
 'use strict';
 const el=id=>document.getElementById(id);
 const room=new URLSearchParams(location.search).get('room'),host=!room;
-const guests=new Map();
+const guests=new Map(), names=new Map();
+const cleanName=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,16);
+let myName='';try{myName=cleanName(localStorage.getItem('hit-stay:name'));}catch{}
 let peer, link, table, state, invite, closed=false, watchdog, revision=0;
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -22,9 +24,31 @@ function fail(message){
   TableAnnouncer.stop();
   screen(message);button('กลับหน้าหลัก',()=>location.assign('./'));
 }
+function nameField(){
+  const label=element('label','name-field');
+  const input=element('input');
+  input.maxLength=16;input.value=myName;input.autocomplete='nickname';
+  input.placeholder=host?'ผู้เล่น 1':'ใส่ชื่อของคุณ';
+  input.oninput=()=>{
+    myName=cleanName(input.value);
+    try{localStorage.setItem('hit-stay:name',myName);}catch{}
+    if(host){names.set(1,myName);if(invite&&!table&&!closed)showRoster();}
+    else sendName();
+  };
+  label.append(element('span','','ชื่อที่ผู้ประกาศจะเรียก'),input);
+  (el('intro').querySelector('.intro-title')||el('intro')).append(label);
+}
+function sendName(){if(link?.open&&!state)link.send({type:'name',name:myName});}
+function showRoster(){
+  const ids=[1,...[...guests].filter(([,c])=>c.open).map(([id])=>id)];
+  const list=ids.map(id=>names.get(id)||'ผู้เล่น '+id);
+  el('status').textContent=(list.length===1?'รอเพื่อนเข้าห้อง':'พร้อมเล่น · '+list.length+' คน')+' · '+list.join(', ');
+  return list.length;
+}
 function lobby(){
-  const count = 1 + [...guests.values()].filter(c => c.open).length;
-  screen(count === 1 ? 'รอเพื่อนเข้าห้อง' : 'พร้อมเล่น · '+count+' คน');
+  screen('');
+  names.set(1,myName);
+  const count = showRoster();
   const artwork = el('intro').querySelector('.hero-art');
   if (artwork && typeof qrcode === 'function') {
     try {
@@ -47,7 +71,8 @@ function lobby(){
   button('คัดลอกลิงก์',async()=>{try{await navigator.clipboard.writeText(invite);el('status').textContent='คัดลอกแล้ว · ส่งลิงก์ให้เพื่อน';}catch{input.select();el('status').textContent='คัดลอกลิงก์ที่เลือกไว้';}},'secondary',group);
   if(count>1)button('ทอยลูกเต๋า',()=>{
     for(const [id,c] of guests){if(!c.open){guests.delete(id);c.close();}}
-    table=new Table([1,...guests.keys()]);publish();
+    names.set(1,myName);
+    table=new Table([1,...guests.keys()],names);publish();
   });
 }
 function connect(){
@@ -56,6 +81,7 @@ function connect(){
   peer.on('open',id=>{
     if(!host){
       link=peer.connect(room,{reliable:true,metadata:{game:'hit-stay'}});
+      link.on('open',sendName);
       link.on('data',m=>{if(m.type==='wait'){clearTimeout(watchdog);screen('เข้าห้องแล้ว รอเจ้าของห้องทอยลูกเต๋า');}
         if(m.type==='state'){clearTimeout(watchdog);present(m);}});
       link.on('close',()=>fail('ห้องปิดหรือห้องเต็มแล้ว'));link.on('error',()=>fail('ขาดการเชื่อมต่อ'));return;
@@ -67,8 +93,10 @@ function connect(){
     let id=2;while(guests.has(id))id++;
     guests.set(id,c);
     c.on('open',()=>{if(table||guests.get(id)!==c){c.close();return;}c.send({type:'wait'});lobby();});
-    c.on('data',m=>{if(guests.get(id)===c && table && m?.type==='act' && m.round===table.round && (m.revision===hostRevision || table.phase==='reveal' && m.action==='show'))takeAction(id,m.action,m.value);});
-    function leave(){if(guests.get(id)!==c||closed)return;guests.delete(id);if(table)fail('ผู้เล่นออกจากห้อง เกมสิ้นสุดแล้ว');else lobby();}
+    c.on('data',m=>{
+      if(guests.get(id)===c && !table && m?.type==='name'){names.set(id,cleanName(m.name));lobby();return;}
+      if(guests.get(id)===c && table && m?.type==='act' && m.round===table.round && (m.revision===hostRevision || table.phase==='reveal' && m.action==='show'))takeAction(id,m.action,m.value);});
+    function leave(){if(guests.get(id)!==c||closed)return;guests.delete(id);names.delete(id);if(table)fail('ผู้เล่นออกจากห้อง เกมสิ้นสุดแล้ว');else lobby();}
     c.on('close',leave);c.on('error',leave);
   });
 }
@@ -103,10 +131,10 @@ function act(action,value){
 }
 const seatUI = new Map();
 
-function makeSeat(id, mine) {
+function makeSeat(id, mine, label) {
   const row = element('section', mine ? 'my-seat' : 'seat');
   const head = element('div', mine ? 'ownhead' : 'seat-head');
-  const name = element('strong', 'seat-name', mine ? 'มือคุณ' : 'ผู้เล่น '+id);
+  const name = element('strong', 'seat-name', mine ? 'มือคุณ' : label || 'ผู้เล่น '+id);
   const chips = element('small', 'stack');
   const badge = element('span', 'seat-state');
   const privateHand = element('div', 'hand hand-private');
@@ -130,7 +158,7 @@ function makeSeat(id, mine) {
 
 function renderSeat(s, p) {
   const mine = p.id === s.id;
-  const ui = seatUI.get(p.id) || makeSeat(p.id, mine);
+  const ui = seatUI.get(p.id) || makeSeat(p.id, mine, p.name);
   const canChoose = mine && !p.fold && s.phase === 'reveal' && p.open < 0;
   ui.row.classList.toggle('active', s.turn === p.id || canChoose);
   ui.row.classList.toggle('folded', p.fold);
@@ -221,7 +249,7 @@ function renderActions(s, me) {
     const remaining = s.seats.filter(p => p.chips > 0);
     const winners = s.seats.filter(p => p.award > 0);
     const winner = winners[0];
-    const label = winner.id === s.id ? 'คุณ' : 'ผู้เล่น '+winner.id;
+    const label = winner.id === s.id ? 'คุณ' : seatName(s, winner.id)+' ';
     screen(winners.length > 1 ? 'แบ่งกองกลาง' : label+(remaining.length === 1 ? 'ชนะเกม' : 'ชนะรอบนี้'));
     if (host && remaining.length > 1) button('ทอยรอบถัดไป', () => {table.next();publish();});
     return;
@@ -231,7 +259,7 @@ function renderActions(s, me) {
     return;
   }
   const phase = {bet1:'ลงชิป ①',bet2:'ลงชิป ②',draw:'จั่วหรือหยุด'}[s.phase];
-  screen(s.turn === s.id ? 'ตาคุณ · '+phase : 'ตาผู้เล่น '+s.turn+' · '+phase);
+  screen(s.turn === s.id ? 'ตาคุณ · '+phase : 'ตา '+seatName(s, s.turn)+' · '+phase);
   if (s.turn !== s.id) return;
   if (s.phase === 'draw') {
     button('จั่วไพ่', () => act('hit'));
@@ -261,4 +289,5 @@ function renderActions(s, me) {
 document.body.dataset.mode = 'lobby';
 screen(host ? '2–5 ผู้เล่น' : 'เพื่อนเชิญคุณเข้าโต๊ะ');
 button(host ? 'สร้างห้อง' : 'เข้าห้อง', connect);
+nameField();
 

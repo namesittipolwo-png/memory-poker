@@ -209,3 +209,6 @@ input[type="number"] { width: 70px; }
 #event-list { max-height:12rem;overflow:auto;padding-left:0;list-style:none;margin:6px 0; }
 #event-list li { padding:5px 0;border-top:1px solid #d4dfce; }
 .narrating #actions,.narrating #own button { opacity:.58; }
+.name-field { display: grid; gap: 6px; max-width: 260px; margin: 22px 0 0 4px; color: #d1e5d8; font-size: 14px; }
+.name-field input { width: 100%; }
+@media (max-width: 680px) { .name-field { margin: 12px auto 0; } }

@@ -1,5 +1,9 @@
 'use strict';
 
+function seatName(state, id) {
+  return state.seats.find(p => p.id === id)?.name || 'ผู้เล่น '+id;
+}
+
 function tableCues(before, state, event) {
   const {round, limit, turn, phase, seats} = state;
   if (before?.round !== round) {
@@ -10,7 +14,7 @@ function tableCues(before, state, event) {
   }
   const cues = [];
   if (event && event.action !== 'show') {
-    const who = 'ผู้เล่น '+event.id;
+    const who = seatName(state, event.id);
     const player = seats.find(p=>p.id === event.id);
     const actions = {
       fold:'หมอบและออกจากรอบนี้', stay:'หยุดจั่ว',
@@ -29,7 +33,7 @@ function tableCues(before, state, event) {
     const live = seats.filter(p=>!p.fold);
     const winners = seats.filter(p=>p.award>0);
     const sum = p=>p.hand.reduce((a,b)=>a+b,0);
-    if (live.length === 1) cues.push('เหลือผู้เล่น '+live[0].id+' คนเดียว รับกองกลาง '+state.pot+' ชิป');
+    if (live.length === 1) cues.push('เหลือ '+seatName(state, live[0].id)+' คนเดียว รับกองกลาง '+state.pot+' ชิป');
     else {
       const ranked = live.filter(p=>sum(p)<=limit);
       let reason = 'ทุกมือเกินเพดาน จึงแบ่งกองกลาง';
@@ -43,7 +47,7 @@ function tableCues(before, state, event) {
       cues.push(state.message.replaceAll(' · ',' และ '));
     }
   } else if (turn != null) {
-    const next = 'ตาผู้เล่น '+turn;
+    const next = 'ตา '+seatName(state, turn);
     if (phase !== before.phase) {
       const steps = {bet1:'เริ่มลงชิปรอบแรก',draw:'เริ่มช่วงจั่วไพ่ จะจั่วเพิ่มหรือหยุดก็ได้',bet2:'ลงชิปรอบสุดท้าย ก่อนเปิดไพ่ในมือ'};
       cues.push(steps[phase]+' '+next);

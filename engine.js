@@ -1,7 +1,7 @@
 'use strict';
 class Table {
-  constructor(ids) {
-    this.seats = ids.map(id => ({id, chips:30}));
+  constructor(ids, names=new Map()) {
+    this.seats = ids.map(id => ({id, name:names.get(id)||'', chips:30}));
     this.first = Math.floor(Math.random()*ids.length);
     this.round = 0;
     this.next();
@@ -85,7 +85,7 @@ class Table {
       winners=closest.filter(p=>p.hand.length===length);
     }
     winners.forEach((p,i)=>{p.award=Math.floor(this.pot/winners.length)+Number(i<this.pot%winners.length);p.chips+=p.award;});
-    this.message=winners.map(p=>'ผู้เล่น '+p.id+' ได้ '+p.award+' ชิป').join(' · ');
+    this.message=winners.map(p=>(p.name||'ผู้เล่น '+p.id)+' ได้ '+p.award+' ชิป').join(' · ');
   }
   view(id){
     const {round,phase,turn,limit,pot,ante,cap,price,message}=this;
