@@ -1,103 +1,84 @@
 'use strict';
-const el = id => document.getElementById(id);
-const suits = '♣♦♥♠';
-const ranks = '23456789TJQKA';
-const names = ['ไพ่สูง','หนึ่งคู่','สองคู่','ตอง','สเตรต','ฟลัช','ฟูลเฮาส์','โฟร์การ์ด','สเตรตฟลัช'];
-const face = c => ranks[c%13].replace('T','10') + suits[Math.floor(c/13)];
-function score(cards) {
-  const values = cards.map(c => c%13+2).sort((a,b)=>b-a);
-  const flush = cards.every(c=>Math.floor(c/13)===Math.floor(cards[0]/13));
-  const groups = [...new Set(values)].map(v=>[values.filter(x=>x===v).length,v])
-    .sort((a,b)=>b[0]-a[0] || b[1]-a[1]);
-  const straight = groups.length===5 && (values[0]-values[4]===4 ? values[0] : values.join()==='14,5,4,3,2' ? 5 : 0);
-  const counts = groups.map(g=>g[0]).join('');
-  const category = flush && straight ? 8 : counts==='41' ? 7 : counts==='32' ? 6 : flush ? 5 : straight ? 4 : counts==='311' ? 3 : counts==='221' ? 2 : counts==='2111' ? 1 : 0;
-  return [category,...(straight ? [straight] : groups.map(g=>g[1]))].reduce((n,v,i)=>n+v*15**(5-i),0);
+const el=id=>document.getElementById(id);
+const room=new URLSearchParams(location.search).get('room'),host=!room;
+const guests=new Map();
+let peer, link, table, state, invite, closed=false, watchdog, revision=0;
+function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;el('actions').append(b);}
+function screen(message){el('status').textContent=message;el('actions').replaceChildren();}
+function fail(message){
+  if(closed)return;closed=true;clearTimeout(watchdog);peer?.destroy();
+  screen(message);button('กลับหน้าหลัก',()=>location.assign('./'));
 }
-function shuffle(array) {
-  for(let i=array.length-1;i>0;i--) {
-    const j=Math.floor(Math.random()*(i+1));
-    [array[i],array[j]]=[array[j],array[i]];
-  }
-  return array;
-}
-const room = new URLSearchParams(location.search).get('room');
-const host = !room;
-let peer, conn, deck, picks, theirs, locked, phase, round=0, timer, watchdog;
-const status = s => el('status').textContent=s;
-function button(label,click) {
-  const b=document.createElement('button');
-  b.textContent=label; b.onclick=click; el('actions').append(b); return b;
-}
-function clearActions(){el('actions').replaceChildren();}
-function fail() {
-  phase='closed'; clearInterval(timer); clearTimeout(watchdog); clearActions();
-  el('clock').textContent=''; el('board').replaceChildren(); el('shared').textContent='';
-  status('การเชื่อมต่อสิ้นสุดหรือเข้าห้องไม่ได้ กรุณาสร้างห้องใหม่และส่งลิงก์อีกครั้ง');
-  peer?.destroy();
+function lobby(){
+  screen('ห้องของคุณ · ผู้เล่น '+(guests.size+1)+'/5 คน');
+  const input=document.createElement('input');input.readOnly=true;input.value=invite;input.setAttribute('aria-label','ลิงก์เชิญเพื่อน');el('actions').append(input);
+  button('คัดลอกลิงก์เชิญ',async()=>{try{await navigator.clipboard.writeText(invite);el('status').textContent='คัดลอกแล้ว ส่งให้เพื่อนและเปิดห้องนี้ค้างไว้';}catch{input.select();}});
+  if([...guests.values()].some(c=>c.open))button('ทอยลูกเต๋าและเริ่มเกม',()=>{
+    if([...guests.values()].some(c=>!c.open))return;
+    table=new Table([1,...guests.keys()]);publish();
+  });
 }
 function connect(){
-  clearActions(); status('กำลังเชื่อมต่อห้อง…');
-  watchdog=setTimeout(fail,30000);
-  peer=new Peer();
-  peer.on('error',fail);
+  screen('กำลังเชื่อมต่อ…');watchdog=setTimeout(()=>fail('เชื่อมต่อห้องไม่สำเร็จ'),30000);
+  peer=new Peer();peer.on('error',()=>fail('เชื่อมต่อห้องไม่ได้ กรุณาเปิดห้องใหม่'));
   peer.on('open',id=>{
-    if(!host){wire(peer.connect(room,{reliable:true}));return;}
-    clearTimeout(watchdog);status('ส่งลิงก์ให้เพื่อน 1 คน แล้วเปิดหน้านี้ค้างไว้');
-    const url=new URL(location.href);url.searchParams.set('room',id);
-    const input=document.createElement('input');input.id='invite';input.readOnly=true;input.value=url.href;
-    el('actions').append(input);button('คัดลอกลิงก์',async()=>{
-      try{await navigator.clipboard.writeText(url.href);status('คัดลอกแล้ว • รอเพื่อนเข้าห้อง');}
-      catch{input.select();status('เลือกลิงก์แล้ว กดคัดลอกเพื่อส่งให้เพื่อน');}
-    });
+    if(!host){
+      link=peer.connect(room,{reliable:true});
+      link.on('data',m=>{if(m.type==='wait'){clearTimeout(watchdog);screen('เข้าห้องแล้ว รอเจ้าของห้องทอยลูกเต๋า');}
+        if(m.type==='state'){clearTimeout(watchdog);revision=m.revision;render(m.state);}});
+      link.on('close',()=>fail('ห้องปิดหรือห้องเต็มแล้ว'));link.on('error',()=>fail('ขาดการเชื่อมต่อ'));return;
+    }
+    clearTimeout(watchdog);const url=new URL(location.href);url.searchParams.set('room',id);invite=url.href;lobby();
   });
-  peer.on('connection',c=>{if(!host || conn){c.on('open',()=>c.close());return;}wire(c);});
-}
-function wire(c){
-  conn=c;c.on('close',fail);c.on('error',fail);
-  c.on('open',()=>{clearTimeout(watchdog);clearActions();status(host?'เพื่อนเข้าห้องแล้ว':'เข้าห้องแล้ว • รอเจ้าของห้องเริ่มเกม');if(host)button('เริ่มดวล',deal);});
-  c.on('data',m=>{
-    if(!m || phase==='closed')return;
-    if(!host && m.type==='deal' && m.round===round+1 && Array.isArray(m.deck) && m.deck.length===19 && new Set(m.deck).size===19 && m.deck.every(x=>Number.isInteger(x)&&x>=0&&x<52))start(m.deck);
-    if(m.type==='pick' && m.round===round && !theirs && Array.isArray(m.picks) && m.picks.length===2 && new Set(m.picks).size===2 && m.picks.every(x=>Number.isInteger(x)&&x>=0&&x<16)){theirs=m.picks;finish();}
+  peer.on('connection',c=>{
+    if(!host||table||guests.size>=4){c.on('open',()=>c.close());return;}
+    let id=2;while(guests.has(id))id++;
+    guests.set(id,c);
+    c.on('open',()=>{c.send({type:'wait'});lobby();});
+    c.on('data',m=>{if(table && m?.type==='act' && m.round===table.round && (m.revision===revision || table.phase==='reveal' && m.action==='show')){table.act(id,m.action,m.value);publish();}});
+    function leave(){if(!guests.delete(id)||closed)return;if(table)fail('ผู้เล่นออกจากห้อง เกมสิ้นสุดแล้ว');else lobby();}
+    c.on('close',leave);c.on('error',leave);
   });
 }
-function deal(){const cards=shuffle(Array.from({length:52},(_,i)=>i)).slice(0,19);conn.send({type:'deal',round:round+1,deck:cards});start(cards);}
-function countdown(seconds,next){
-  clearInterval(timer);const end=Date.now()+seconds*1000;
-  function tick(){const left=Math.max(0,Math.ceil((end-Date.now())/1000));el('clock').textContent=left+' s';if(!left){clearInterval(timer);next();}}
-  timer=setInterval(tick,160);tick();
+function publish(){
+  revision++;render(table.view(1));
+  for(const [id,c] of guests)if(c.open)c.send({type:'state',revision,state:table.view(id)});
 }
-function start(cards){
-  round++;deck=cards;picks=[];theirs=null;locked=false;phase='memory';clearActions();
-  el('shared').textContent='';status('รอบ '+round+' • จำตำแหน่งไพ่');board();
-  countdown(20,()=>{phase='select';status('เลือก 2 ช่องให้เข้ากับไพ่กองกลาง');el('shared').textContent=deck.slice(16).map(face).join('　');board();
-    button('ยืนยันไพ่',lock).disabled=true;countdown(60,lock);});
+function act(action,value){
+  if(host){table.act(1,action,value);publish();}
+  else{el('actions').replaceChildren();link.send({type:'act',action,value,round:state.round,revision});}
 }
-function board(){
-  el('board').replaceChildren();
-  deck.slice(0,16).forEach((card,i)=>{
-    const b=document.createElement('button'),hide=phase==='select';
-    b.className='card '+(hide?'back':([1,2].includes(Math.floor(card/13))?'red':''))+(picks.includes(i)?' picked':'');
-    b.textContent=hide?String.fromCharCode(65+i):face(card);
-    b.disabled=!hide || locked;
-    b.onclick=()=>{if(picks.includes(i))picks=picks.filter(x=>x!==i);else if(picks.length<2)picks.push(i);
-      board();el('actions').firstChild.disabled=picks.length!==2;};el('board').append(b);
-  });
+function render(s){
+  state=s;const me=s.seats.find(p=>p.id===s.id);
+  const names={reveal:'เลือกไพ่ 1 ใบเปิดให้โต๊ะเห็น',bet1:'ลงชิปรอบแรก',draw:'จั่วหรือหยุด',bet2:'ลงชิปรอบสอง',result:'ผลรอบ'};
+  screen('รอบ '+s.round+' · '+names[s.phase]+(s.turn?' · '+(s.turn===s.id?'ตาคุณ':'ตาผู้เล่น '+s.turn):''));
+  el('stats').textContent='เพดาน '+s.limit+'　·　กองกลาง '+s.pot+' ชิป';
+  const board=el('board');board.replaceChildren();
+  for(const p of s.seats){
+    const row=document.createElement('section'),title=document.createElement('strong');
+    title.textContent='ผู้เล่น '+p.id+(p.id===s.id?' (คุณ)':'')+' · '+p.chips+' ชิป'+(p.fold?' · พัก':'');
+    row.append(title);const cards=document.createElement('div');
+    p.hand.forEach((v,i)=>{const card=document.createElement('span');card.className='card'+(v===null?' back':'');card.textContent=v??'◆';if(p.id===s.id&&(i===p.open||i>=3))card.title='ไพ่เปิด';cards.append(card);});row.append(cards);
+    if(p.hand.length&&p.hand.every(v=>v!==null)){const sum=document.createElement('small');sum.textContent='รวม '+p.hand.reduce((a,b)=>a+b,0)+' แต้ม';row.append(sum);}
+    board.append(row);
+  }
+  if(s.phase==='result'){
+    const left=s.seats.filter(p=>p.chips>0);
+    el('status').textContent=s.message+(left.length===1?' · ผู้เล่น '+left[0].id+' ชนะเกม':'');
+    if(host && left.length>1)button('ทอยรอบถัดไป',()=>{table.next();publish();});
+  }else if(s.phase==='reveal'&&!me.fold){
+    if(me.open<0)me.hand.forEach((v,i)=>button('เปิด '+v,()=>act('show',i)));
+    else el('status').textContent='เลือกแล้ว รอผู้เล่นคนอื่น';
+  }else if(s.turn===s.id){
+    if(s.phase==='draw'){button('Hit · จั่ว',()=>act('hit'));button('Stay · หยุด',()=>act('stay'));}
+    else{
+      const owed=s.price-me.paid;button(owed?'ตาม '+owed+' ชิป':'ผ่าน',()=>act('call'));
+      if(s.cap>s.price){const n=document.createElement('input');n.type='number';n.min=s.price+1;n.max=s.cap;n.value=n.min;n.setAttribute('aria-label','ยอดชิปรวมของคุณในช่วงนี้');el('actions').append(n);
+        button('เกทับเป็นยอดนี้',()=>{if(n.reportValidity()&&n.value!=='')act('raise',Number(n.value));});}
+      button('หมอบ',()=>act('fold'));
+    }
+  }
 }
-function lock(){
-  if(locked)return;locked=true;clearInterval(timer);
-  const spare=shuffle(Array.from({length:16},(_,i)=>i).filter(i=>!picks.includes(i)));while(picks.length<2)picks.push(spare.pop());
-  conn.send({type:'pick',round,picks});clearActions();board();el('clock').textContent='';status('ยืนยันแล้ว • รอเพื่อนเลือกไพ่');finish();
-}
-function finish(){
-  if(!locked || !theirs)return;
-  phase='result';board();
-  const hand=pair=>score([...deck.slice(16),...pair.map(i=>deck[i])]);
-  const best=picks.slice();for(let i=0;i<16;i++)for(let j=i+1;j<16;j++)if(hand([i,j])>hand(best)){best[0]=i;best[1]=j;}
-  const line=p=>p.map(i=>face(deck[i])).join(' ')+'  ·  '+names[Math.floor(hand(p)/15**5)];
-  status([hand(picks)>hand(theirs)?'คุณชนะ':hand(picks)<hand(theirs)?'เพื่อนชนะ':'เสมอ','คุณ  '+line(picks),'เพื่อน  '+line(theirs),'มือดีที่สุด  '+line(best)].join('\n'));
-  if(host)button('เล่นรอบถัดไป',deal);
-}
-status(host?'ดวลความจำกับเพื่อน • ผู้เล่น 2 คน':'คุณได้รับคำเชิญให้ดวล Memory Poker');
-button(host?'สร้างห้องดวล':'เข้าห้องดวล',connect);
+screen(host?'เปิดโต๊ะสำหรับเพื่อน 2–5 คน':'คุณได้รับเชิญให้เล่น Hit, Stay');
+button(host?'สร้างห้อง':'เข้าห้อง',connect);
+
