@@ -89,7 +89,7 @@ window.playTableSounds = (() => {
       });
       const seats = next.seats.filter(p => p.hand.length > 0).length;
       for (let pass = 0; pass < 3; pass++)
-        rustle(now + 0.4 + pass * seats * 0.055, 2450 + pass * 220, 0.13, 0.48);
+        rustle(now + 1.6 + pass * seats * 0.15, 2450 + pass * 220, 0.13, 0.48);
       return;
     }
     if (next.phase === 'result' && previous.phase !== 'result') {
@@ -109,3 +109,4 @@ window.playTableSounds = (() => {
     }
   };
 })();
+

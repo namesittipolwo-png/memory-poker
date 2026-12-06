@@ -202,3 +202,10 @@ input[type="number"] { width: 70px; }
   72% { transform: translate(-3px, -9px) rotate(-6deg); }
   100% { opacity: 1; transform: rotate(-10deg); }
 }
+#announcer { background:#f1f2e8;color:#173d35;padding:14px clamp(18px,3.6vw,40px);border-inline:1px solid #d7dcd1;border-bottom:1px solid #d7dcd1; }
+.mic-line { color:#50715f;font-size:13px; }
+#commentary { margin:3px 0;font-size:clamp(17px,2.2vw,21px);font-weight:600; }
+#announcer summary { padding:4px 0;font-size:13px;color:#527064;width:fit-content; }
+#event-list { max-height:12rem;overflow:auto;padding-left:0;list-style:none;margin:6px 0; }
+#event-list li { padding:5px 0;border-top:1px solid #d4dfce; }
+.narrating #actions,.narrating #own button { opacity:.58; }

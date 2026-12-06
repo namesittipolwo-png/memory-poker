@@ -50,14 +50,14 @@ class Table {
       if(action!=='show'||p.open!==-1||!Number.isInteger(value)||value<0||value>2)return;
       p.open=value;
       if(this.live().every(p=>p.open>=0))this.begin('bet1');
-      return;
+      return true;
     }
     if(id!==this.turn)return;
     if(this.phase==='draw'){
       if(action==='hit' && this.deck.length)p.hand.push(this.deck.pop());
       else if(action==='stay')p.done=true;
       else return;
-      if(!this.deck.length){this.advancePhase();return;}
+      if(!this.deck.length){this.advancePhase();return true;}
     }else if(action==='fold')p.fold=true;
     else{
       if(action==='raise'){
@@ -68,9 +68,10 @@ class Table {
       const cost=this.price-p.paid;
       p.chips-=cost;this.pot+=cost;p.paid=this.price;p.done=true;
     }
-    if(this.live().length===1){this.settle();return;}
+    if(this.live().length===1){this.settle();return true;}
     const next=this.order((this.seats.indexOf(p)+1)%this.seats.length).find(q=>!q.fold&&!q.done);
     if(next)this.turn=next.id;else this.advancePhase();
+    return true;
   }
   settle(){
     this.phase='result';this.turn=null;

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f5f3ed">
   <title>Hit, Stay · โต๊ะไพ่ออนไลน์</title>
-  <link rel="stylesheet" href="table.css?v=table2">
+  <link rel="stylesheet" href="table.css?v=cast1">
   <link rel="stylesheet" href="invite-qr.css?v=1">
 </head>
 <body data-mode="lobby">
@@ -48,14 +48,15 @@
         </div>
         <div id="own"></div>
       </section>
-      <section class="console" aria-label="การเล่น"><p id="status" role="status"></p><div id="actions"></div></section>
+      <aside id="announcer" aria-label="ผู้ประกาศ" hidden><div class="mic-line"><strong>ผู้ประกาศ</strong></div><p id="commentary" role="status" aria-live="polite"></p><details><summary>เหตุการณ์ย้อนหลัง</summary><ol id="event-list"></ol></details></aside><section class="console" aria-label="การเล่น"><p id="status" role="status"></p><div id="actions"></div></section>
     </div>
   </main>
   <script src="peerjs.min.js"></script>
-  <script src="engine.js?v=hitstay1"></script>
+  <script src="engine.js?v=cast1"></script>
   <script src="qrcode-generator-2.0.4.js"></script>
-  <script src="motion.js?v=table2"></script>
-  <script src="sound.js?v=table2"></script>
-  <script src="game.js?v=table2"></script>
+  <script src="motion.js?v=cast1"></script>
+  <script src="sound.js?v=cast1"></script>
+  <script src="announcer.js?v=cast1"></script><script src="game.js?v=cast1"></script>
 </body>
 </html>
+

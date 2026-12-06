@@ -34,7 +34,7 @@ window.animateTable = (() => {
       {offset:.64, transform:pose(-7,-15,-12,20,.98)},
       {offset:.8, transform:pose(3,2,5,-8,1.02)},
       {offset:1, transform:pose(0,0,0,0,1)}
-    ], {duration:730, easing:'linear'});
+    ], {duration:1250, easing:'linear'});
     // Cycle only the painted face. Assistive technology keeps reading the result.
     const result = document.getElementById('limit');
     if (!result) return;
@@ -183,11 +183,12 @@ window.animateTable = (() => {
       if (added || flip || origin) {
         flights.get(key)?.stop?.();
         const order = i*liveSeats.length + liveSeats.indexOf(seat);
-        const delay = fresh ? 380 + order*55 : 0;
-        flights.set(key, {key,start:now+delay,duration:origin?400:flip?340:460,origin,flip,value:seat.hand[i]});
+        const delay = fresh ? 1600 + order*150 : 0;
+        flights.set(key, {key,start:now+delay,duration:origin?780:flip?650:850,origin,flip,value:seat.hand[i]});
       }
       const flight = flights.get(key);
       if (flight) playFlight(flight,target,deck);
     }
   };
 })();
+

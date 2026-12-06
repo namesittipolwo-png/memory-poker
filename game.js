@@ -19,6 +19,7 @@ function button(label, fn, style='primary', parent=el('actions')) {
 function screen(message){el('status').textContent=message;el('actions').replaceChildren();}
 function fail(message){
   if(closed)return;closed=true;clearTimeout(watchdog);peer?.destroy();
+  TableAnnouncer.stop();
   screen(message);button('กลับหน้าหลัก',()=>location.assign('./'));
 }
 function lobby(){
@@ -56,7 +57,7 @@ function connect(){
     if(!host){
       link=peer.connect(room,{reliable:true,metadata:{game:'hit-stay'}});
       link.on('data',m=>{if(m.type==='wait'){clearTimeout(watchdog);screen('เข้าห้องแล้ว รอเจ้าของห้องทอยลูกเต๋า');}
-        if(m.type==='state'){clearTimeout(watchdog);revision=m.revision;render(m.state);}});
+        if(m.type==='state'){clearTimeout(watchdog);present(m);}});
       link.on('close',()=>fail('ห้องปิดหรือห้องเต็มแล้ว'));link.on('error',()=>fail('ขาดการเชื่อมต่อ'));return;
     }
     clearTimeout(watchdog);const url=new URL(location.href);url.searchParams.set('room',id);invite=url.href;lobby();
@@ -66,17 +67,38 @@ function connect(){
     let id=2;while(guests.has(id))id++;
     guests.set(id,c);
     c.on('open',()=>{if(table||guests.get(id)!==c){c.close();return;}c.send({type:'wait'});lobby();});
-    c.on('data',m=>{if(guests.get(id)===c && table && m?.type==='act' && m.round===table.round && (m.revision===revision || table.phase==='reveal' && m.action==='show')){table.act(id,m.action,m.value);publish();}});
+    c.on('data',m=>{if(guests.get(id)===c && table && m?.type==='act' && m.round===table.round && (m.revision===hostRevision || table.phase==='reveal' && m.action==='show'))takeAction(id,m.action,m.value);});
     function leave(){if(guests.get(id)!==c||closed)return;guests.delete(id);if(table)fail('ผู้เล่นออกจากห้อง เกมสิ้นสุดแล้ว');else lobby();}
     c.on('close',leave);c.on('error',leave);
   });
 }
-function publish(){
-  revision++;render(table.view(1));
-  for(const [id,c] of guests)if(c.open)c.send({type:'state',revision,state:table.view(id)});
+function takeAction(id,action,value){
+  const player=table.seats.find(p=>p.id===id);
+  const owed=table.price-player.paid;
+  if(table.act(id,action,value)){
+    // The reveal index is private until everyone has chosen.
+    const event={id,action};
+    if(action==='call')event.amount=owed;
+    if(action==='raise')event.amount=value;
+    publish(event);
+  }
+}
+let hostRevision=0;
+function publish(event){
+  const packet={type:'state',revision:++hostRevision,event};
+  for(const [id,c] of guests)if(c.open)c.send({...packet,state:table.view(id)});
+  present({...packet,state:table.view(1)});
+}
+function present(packet){
+  TableAnnouncer.enqueue(()=>{
+    revision=packet.revision;
+    const before=state;
+    render(packet.state);
+    return tableCues(before,packet.state,packet.event);
+  });
 }
 function act(action,value){
-  if(host){table.act(1,action,value);publish();}
+  if(host){takeAction(1,action,value);}
   else{el('actions').replaceChildren();link.send({type:'act',action,value,round:state.round,revision});}
 }
 const seatUI = new Map();
@@ -239,3 +261,4 @@ function renderActions(s, me) {
 document.body.dataset.mode = 'lobby';
 screen(host ? '2–5 ผู้เล่น' : 'เพื่อนเชิญคุณเข้าโต๊ะ');
 button(host ? 'สร้างห้อง' : 'เข้าห้อง', connect);
+
