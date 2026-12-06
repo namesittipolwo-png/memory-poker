@@ -1,5 +1,55 @@
 <!doctype html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102520"><title>Hit, Stay · โต๊ะไพ่ออนไลน์</title><link rel="stylesheet" href="table.css?v=1"></head>
-<body><main><header><div class="brand"><i aria-hidden="true">◆</i> Hit, Stay</div><details><summary>วิธีเล่น</summary><div class="rules"><strong>เข้าใกล้เพดานให้มากที่สุด</strong><p>เริ่มคนละ 30 ชิป ทอยเพดาน 5–12 แต้ม รับไพ่ 3 ใบ แล้วเลือกเปิดให้คนอื่นเห็น 1 ใบ</p><p>ลงชิปรอบแรก แล้วผลัดกันจั่วไพ่เปิดหรือหยุด ก่อนลงชิปรอบสอง ไพ่ −1 ช่วยลดแต้มได้</p><p>แต้มสูงสุดที่ไม่เกินเพดานชนะ ถ้าแต้มเท่ากัน มือที่มีไพ่มากกว่าชนะ หากยังเสมอหรือทุกมือเกิน ให้แบ่งกองกลาง</p></div></details></header>
-<section class="felt" aria-label="โต๊ะไพ่"><div id="intro"><div class="fan" aria-hidden="true"><b>7</b><b>−1</b><b>3</b></div><h1>Hit<span>,</span> Stay</h1><p>จั่วหรือหยุด ให้ใกล้เพดานที่สุด</p></div><div id="opponents"></div><div id="center" hidden><small id="round"></small><div class="metrics"><div>เพดานแต้ม<strong id="limit"></strong></div><div>ชิปกองกลาง<strong id="pot"></strong></div></div></div></section>
-<section class="console"><div id="own"></div><p id="status" role="status"></p><div id="actions"></div></section></main><script src="peerjs.min.js"></script><script src="engine.js?v=hitstay1"></script><script src="game.js?v=table1"></script></body></html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f3ed">
+  <title>Hit, Stay · โต๊ะไพ่ออนไลน์</title>
+  <link rel="stylesheet" href="table.css?v=minimal1">
+</head>
+<body data-mode="lobby">
+  <main>
+    <header class="topbar">
+      <div class="brand" aria-label="Hit, Stay"><i class="brand-mark" aria-hidden="true"></i>Hit, Stay</div>
+      <details><summary><i aria-hidden="true">?</i>วิธีเล่น</summary>
+        <div class="rules">
+          <strong>เข้าใกล้เพดานให้มากที่สุด</strong>
+          <ol><li>ทอยเพดาน 5–12 แต้ม รับไพ่ 3 ใบ แล้วเลือกเปิด 1 ใบ</li>
+            <li>ลงชิปรอบแรก แล้วผลัดกันจั่วไพ่เปิดหรือหยุดจั่ว ไพ่ −1 ช่วยลดแต้ม</li>
+            <li>ลงชิปรอบสองแล้วเปิดมือ แต้มสูงสุดที่ไม่เกินเพดานชนะ</li></ol>
+          <p>ถ้าแต้มเท่ากัน มือที่มีไพ่มากกว่าชนะ หากยังเสมอหรือทุกมือเกิน ให้แบ่งกองกลาง</p>
+        </div>
+      </details>
+    </header>
+
+    <div class="table-shell">
+      <section class="felt" aria-label="โต๊ะไพ่">
+        <div id="intro">
+          <div class="intro-title"><h1>Hit<span>,</span> Stay</h1><p>จั่วหรือหยุด ให้ใกล้เพดานที่สุด</p></div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="art-card art-back"><i></i></div>
+            <div class="art-card art-seven"><small>7</small><b>7</b></div>
+            <div class="art-card art-minus"><small>−1</small><b>−1</b></div>
+            <div class="art-die gem"><span>8</span></div>
+          </div>
+        </div>
+        <div id="opponents"></div>
+        <div id="center" hidden>
+          <small id="round"></small>
+          <div class="table-items">
+            <div class="item"><div id="deck" class="draw-pile" aria-hidden="true"><i></i></div><span class="label">กองจั่ว</span></div>
+            <div class="item"><div id="die" class="gem" aria-label="ลูกเต๋ากำหนดเพดาน"><strong id="limit"></strong></div><span class="label">เพดานแต้ม</span></div>
+            <div class="item"><div class="pot-shape"><i class="chip-stack" aria-hidden="true"></i><strong id="pot"></strong></div><span class="label">กองกลาง</span></div>
+          </div>
+        </div>
+        <div id="own"></div>
+      </section>
+      <section class="console" aria-label="การเล่น"><p id="status" role="status"></p><div id="actions"></div></section>
+    </div>
+  </main>
+  <script src="peerjs.min.js"></script>
+  <script src="engine.js?v=hitstay1"></script>
+  <script src="motion.js?v=minimal1"></script>
+  <script src="game.js?v=minimal1"></script>
+</body>
+</html>
